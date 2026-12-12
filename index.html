@@ -50,6 +50,15 @@
   #tipps { position: absolute; left: 14px; right: 14px; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; pointer-events: none; }
   #tipps span { background: rgba(0,0,0,.55); border-radius: 99px; padding: 4px 11px; font-size: .82rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   #quer { position: absolute; left: 50%; top: 42%; translate: -50% -50%; background: var(--lind); color: var(--tinte); font-weight: 800; border-radius: 18px; padding: 12px 16px; text-align: center; pointer-events: none; }
+  #foto { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #kamera.ausrichten { touch-action: none; }
+  #maske, #blitz, .leiste, #tipps, #zoom, #quer, #fehler { z-index: 2; }
+  #zoom { position: absolute; left: 50%; translate: -50% 0; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; gap: 6px; background: rgba(0,0,0,.45); border-radius: 99px; padding: 4px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  #zoom button { min-width: 42px; height: 38px; border-radius: 99px; background: transparent; color: #fff; font-weight: 700; font-size: .88rem; padding: 0 8px; }
+  #zoom button.an { background: rgba(255,255,255,.9); color: #000; }
+  #zoom:empty { display: none; }
+  #tipps { bottom: calc(160px + env(safe-area-inset-bottom)) !important; }
+  .rund.an { background: var(--lind); color: var(--tinte); }
   #fehler { position: absolute; left: 16px; right: 16px; top: 40%; background: #fff; color: var(--tinte); border-radius: 20px; padding: 18px; }
   #blitz { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
 
@@ -65,7 +74,8 @@
     .oben { top: 0; bottom: 0; right: auto; width: calc(76px + env(safe-area-inset-left)); flex-direction: column; justify-content: space-between; padding: 12px 0 12px env(safe-area-inset-left); background: linear-gradient(90deg, rgba(0,0,0,.55), transparent); }
     .oben .titel { display: none; }
     .unten { left: auto; top: 0; width: calc(120px + env(safe-area-inset-right)); flex-direction: column; gap: 26px; padding: 0 env(safe-area-inset-right) 0 0; background: linear-gradient(270deg, rgba(0,0,0,.6), transparent); }
-    #tipps { left: 90px; right: 130px; bottom: 10px; }
+    #tipps { left: 90px; right: 130px; bottom: 10px !important; }
+    #zoom { left: auto; right: calc(128px + env(safe-area-inset-right)); translate: 0 -50%; top: 50%; bottom: auto; flex-direction: column; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -85,18 +95,22 @@
   <video id="video" playsinline muted autoplay></video>
   <svg id="maske" aria-hidden="true"></svg>
   <div id="blitz"></div>
+  <img id="foto" hidden alt="Geladenes Foto zum Ausrichten">
+  <input type="file" id="datei" accept="image/*" hidden>
   <div class="leiste oben">
     <button class="rund" id="zurueck" aria-label="Zurück zur Auswahl">‹</button>
     <div class="titel" id="titel"></div>
+    <button class="rund" id="licht" hidden aria-label="Licht ein- oder ausschalten">ϟ</button>
     <button class="rund" id="linien" aria-label="Hilfslinien ein- oder ausblenden">▦</button>
   </div>
   <div id="quer" hidden>Handy quer halten</div>
   <div id="tipps"></div>
+  <div id="zoom" role="group" aria-label="Objektiv und Zoom"></div>
   <div id="fehler" hidden></div>
   <div class="leiste unten">
     <button class="rund" id="wechseln" aria-label="Kamera wechseln">⟲</button>
     <button id="ausloeser" aria-label="Foto aufnehmen"></button>
-    <span class="rund" style="visibility:hidden"></span>
+    <button class="rund" id="laden" aria-label="Foto aus der Mediathek laden und ausrichten">▣</button>
   </div>
 </section>
 
@@ -147,7 +161,8 @@ const ARTEN = [
 
 const $ = (s) => document.querySelector(s);
 const video = $('#video'), maske = $('#maske');
-let art = null, strom = null, vorne = false, linienAn = true, letztesBild = null;
+let art = null, strom = null, vorne = false, linienAn = true, letztesBild = null, linse = null, lichtAn = false;
+let geladen = null; // geladenes Foto zum Ausrichten: { el, b, h, s, x, y }
 
 /* Hilfslinien als SVG, im Koordinatensystem des Rahmens: Breite 1000, Höhe 1000 / Seitenverhältnis */
 function vorlage(a, w) {
@@ -199,14 +214,87 @@ async function kameraStarten() {
   if (strom) strom.getTracks().forEach((t) => t.stop());
   $('#fehler').hidden = true;
   try {
-    strom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: vorne ? 'user' : 'environment', width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    const v = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+    if (linse && !vorne) v.deviceId = { exact: linse }; else v.facingMode = vorne ? 'user' : 'environment';
+    strom = await navigator.mediaDevices.getUserMedia({ audio: false, video: v });
     video.srcObject = strom; video.classList.toggle('spiegeln', vorne); await video.play();
+    optionen();
   } catch (e) {
     $('#fehler').hidden = false;
     $('#fehler').innerHTML = location.protocol !== 'https:' && location.hostname !== 'localhost'
       ? '<b>Die Kamera braucht eine sichere Adresse (https).</b><br>Bitte die App über die https-Adresse öffnen.'
       : '<b>Kein Zugriff auf die Kamera.</b><br>Bitte in den iPhone-Einstellungen unter Safari › Kamera „Erlauben“ wählen und neu laden.';
   }
+}
+
+/* Was die Kamera im Browser hergibt, wird angeboten: Zoom, Objektive, Licht. Porträtmodus gibt es im Browser nicht. */
+async function optionen() {
+  const leiste = $('#zoom'); leiste.innerHTML = ''; lichtAn = false; $('#licht').classList.remove('an');
+  const spur = strom.getVideoTracks()[0], k = spur.getCapabilities ? spur.getCapabilities() : {};
+  $('#licht').hidden = !k.torch;
+  if (k.zoom && k.zoom.max > k.zoom.min) {
+    const stufen = [k.zoom.min, 1, 2, 3, 5].filter((z, i, a) => z >= k.zoom.min && z <= k.zoom.max && a.indexOf(z) === i).sort((a, b) => a - b);
+    const jetzt = (spur.getSettings().zoom) || 1;
+    leiste.innerHTML = stufen.map((z) => `<button data-z="${z}" class="${Math.abs(z - jetzt) < .05 ? 'an' : ''}">${String(+z.toFixed(1)).replace('.', ',')}×</button>`).join('');
+    leiste.querySelectorAll('button').forEach((b) => b.onclick = async () => {
+      try { await spur.applyConstraints({ advanced: [{ zoom: +b.dataset.z }] }); leiste.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === b)); } catch (e) {}
+    });
+    return;
+  }
+  if (vorne) return;
+  const rueck = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && !/front|vorder|user|facetime/i.test(d.label));
+  if (rueck.length < 2) return;
+  const aktiv = spur.getSettings().deviceId;
+  const name = (l) => /ultra|weitwinkel/i.test(l) && /ultra/i.test(l) ? '0,5×' : /tele/i.test(l) ? 'Tele' : /dual|triple|dreifach|zweifach/i.test(l) ? 'Auto' : '1×';
+  leiste.innerHTML = rueck.map((d) => `<button data-id="${d.deviceId}" class="${d.deviceId === aktiv ? 'an' : ''}">${name(d.label)}</button>`).join('');
+  leiste.querySelectorAll('button').forEach((b) => b.onclick = () => { linse = b.dataset.id; kameraStarten(); });
+}
+$('#licht').onclick = async () => {
+  const spur = strom && strom.getVideoTracks()[0]; if (!spur) return;
+  try { await spur.applyConstraints({ advanced: [{ torch: !lichtAn }] }); lichtAn = !lichtAn; $('#licht').classList.toggle('an', lichtAn); } catch (e) {}
+};
+
+/* Foto aus der Mediathek (zum Beispiel im Porträtmodus aufgenommen) laden und mit den Fingern im Rahmen ausrichten */
+$('#laden').onclick = () => $('#datei').click();
+$('#datei').onchange = () => {
+  const f = $('#datei').files[0]; if (!f) return;
+  const el = $('#foto'); el.onload = () => {
+    if (strom) strom.getTracks().forEach((t) => t.stop()); strom = null;
+    const r = rahmen(), b = el.naturalWidth, h = el.naturalHeight, s = Math.max(r.w / b, r.h / h);
+    geladen = { el, b, h, s, x: r.x + (r.w - b * s) / 2, y: r.y + (r.h - h * s) / 2 };
+    el.hidden = false; video.hidden = true; $('#zoom').innerHTML = ''; $('#licht').hidden = true;
+    $('#kamera').classList.add('ausrichten'); $('#ausloeser').setAttribute('aria-label', 'Ausschnitt übernehmen');
+    $('#tipps').innerHTML = '<span>Mit einem Finger verschieben</span><span>mit zwei Fingern größer und kleiner</span>';
+    setzen();
+  };
+  el.src = URL.createObjectURL(f); $('#datei').value = '';
+};
+function setzen() { const g = geladen, r = rahmen(); // Foto füllt den Rahmen immer ganz, keine leeren Ränder
+  g.s = Math.max(g.s, r.w / g.b, r.h / g.h); g.x = Math.min(r.x, Math.max(r.x + r.w - g.b * g.s, g.x)); g.y = Math.min(r.y, Math.max(r.y + r.h - g.h * g.s, g.y));
+  g.el.style.width = g.b + 'px'; g.el.style.transform = `translate(${g.x}px, ${g.y}px) scale(${g.s})`; }
+const finger = new Map(); let start = null;
+$('#kamera').addEventListener('pointerdown', (e) => {
+  if (!geladen || e.target.closest('button')) return;
+  $('#kamera').setPointerCapture(e.pointerId); finger.set(e.pointerId, [e.clientX, e.clientY]); start = null;
+});
+$('#kamera').addEventListener('pointermove', (e) => {
+  if (!geladen || !finger.has(e.pointerId)) return;
+  const alt = finger.get(e.pointerId); finger.set(e.pointerId, [e.clientX, e.clientY]);
+  const p = [...finger.values()];
+  if (p.length === 1) { geladen.x += e.clientX - alt[0]; geladen.y += e.clientY - alt[1]; }
+  else {
+    const mitte = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2], abstand = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]);
+    if (start) { const f = abstand / start.abstand; geladen.s *= f; geladen.x = mitte[0] - (mitte[0] - geladen.x) * f + (mitte[0] - start.mitte[0]); geladen.y = mitte[1] - (mitte[1] - geladen.y) * f + (mitte[1] - start.mitte[1]); }
+    start = { abstand, mitte };
+  }
+  setzen();
+});
+const loslassen = (e) => { finger.delete(e.pointerId); start = null; };
+$('#kamera').addEventListener('pointerup', loslassen); $('#kamera').addEventListener('pointercancel', loslassen);
+$('#kamera').addEventListener('wheel', (e) => { if (!geladen) return; e.preventDefault(); const f = Math.exp(-e.deltaY / 400); geladen.x = e.clientX - (e.clientX - geladen.x) * f; geladen.y = e.clientY - (e.clientY - geladen.y) * f; geladen.s *= f; setzen(); }, { passive: false });
+function geladenZuruecksetzen() {
+  geladen = null; $('#foto').hidden = true; video.hidden = false; $('#kamera').classList.remove('ausrichten'); $('#ausloeser').setAttribute('aria-label', 'Foto aufnehmen');
+  if (art) $('#tipps').innerHTML = art.tipps.map((t) => `<span>${t}</span>`).join('');
 }
 
 function oeffnen(a) {
@@ -217,6 +305,7 @@ function oeffnen(a) {
   zeichnen(); if (!strom || !strom.active) kameraStarten();
 }
 function schliessen() {
+  geladenZuruecksetzen();
   if (strom) strom.getTracks().forEach((t) => t.stop()); strom = null;
   $('#kamera').hidden = true; $('#ergebnis').hidden = true; $('#auswahl').hidden = false; art = null;
 }
@@ -226,15 +315,23 @@ $('#wechseln').onclick = () => { vorne = !vorne; kameraStarten(); };
 
 /* Auslösen: genau den Rahmen aus dem Kamerabild schneiden, in voller Auflösung */
 $('#ausloeser').onclick = () => {
+  const r = rahmen(); let c;
+  if (geladen) { // Ausschnitt aus dem geladenen Foto, in dessen voller Auflösung
+    const g = geladen, sw = r.w / g.s, sh = r.h / g.s;
+    c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(g.el, -(r.x - g.x) / g.s, -(r.y - g.y) / g.s);
+  } else {
   if (!video.videoWidth) return;
-  const r = rahmen(), vw = innerWidth, vh = innerHeight, kw = video.videoWidth, kh = video.videoHeight;
+  const vw = innerWidth, vh = innerHeight, kw = video.videoWidth, kh = video.videoHeight;
   const s = Math.max(vw / kw, vh / kh), ox = (vw - kw * s) / 2, oy = (vh - kh * s) / 2;
   let sx = (r.x - ox) / s; const sy = (r.y - oy) / s, sw = r.w / s, sh = r.h / s;
   if (vorne) sx = kw - sx - sw; // Vorschau ist gespiegelt
-  const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+  c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
   const ctx = c.getContext('2d');
   if (vorne) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
   ctx.drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  }
   $('#blitz').style.opacity = 1; setTimeout(() => $('#blitz').style.opacity = 0, 90);
   c.toBlob((blob) => {
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
@@ -244,7 +341,8 @@ $('#ausloeser').onclick = () => {
     $('#kamera').hidden = true; $('#ergebnis').hidden = false;
   }, 'image/jpeg', .92);
 };
-$('#nochmal').onclick = () => { $('#ergebnis').hidden = true; $('#kamera').hidden = false; zeichnen(); };
+$('#nochmal').onclick = () => { $('#ergebnis').hidden = true; $('#kamera').hidden = false; zeichnen(); if (!geladen && (!strom || !strom.active)) kameraStarten(); };
+$('#zurueck').onclick = () => { if (geladen) { geladenZuruecksetzen(); kameraStarten(); } else schliessen(); };
 $('#sichern').onclick = async () => {
   if (navigator.canShare && navigator.canShare({ files: [letztesBild] })) {
     try { await navigator.share({ files: [letztesBild], title: art.titel }); } catch (e) { /* abgebrochen */ }
