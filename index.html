@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#045930">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Foto-Vorlagen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Foto-Vorlagen für die Website</title>
+<style>
+  :root { --dunkel: #045930; --lind: #9EC12D; --grund: #EEF2EC; --tinte: #163A24; --weich: #4F6656; --ease: cubic-bezier(.23, 1, .32, 1); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 17px/1.45 system-ui, -apple-system, sans-serif; color: var(--tinte); background: var(--grund); overscroll-behavior: none; }
+  button { font: inherit; cursor: pointer; border: 0; transition: transform .14s var(--ease), background-color .15s ease; }
+  button:active { transform: scale(.96); }
+  :focus-visible { outline: 3px solid var(--lind); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* Auswahl */
+  #auswahl { padding: max(18px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
+  .kopf { background: var(--dunkel); color: #fff; border-radius: 26px; padding: 22px 20px; }
+  .kopf h1 { margin: 0 0 4px; font-size: 1.7rem; line-height: 1.1; letter-spacing: -.02em; }
+  .kopf p { margin: 0; color: #D6E8D3; font-size: .95rem; }
+  h2 { font-size: 1.05rem; margin: 22px 4px 8px; }
+  .arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+  .art { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; text-align: left; background: #fff; border-radius: 20px; padding: 12px; color: var(--tinte); }
+  .art svg { width: 74px; height: 56px; }
+  .art b { display: block; font-size: 1.02rem; }
+  .art span { font-size: .85rem; color: var(--weich); }
+  .hinweis-unten { margin: 22px 4px 0; font-size: .85rem; color: var(--weich); }
+
+  /* Kamera */
+  #kamera { position: fixed; inset: 0; background: #000; color: #fff; overflow: hidden; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  video.spiegeln { transform: scaleX(-1); }
+  #maske { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .leiste { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+  .oben { top: 0; padding-top: max(10px, env(safe-area-inset-top)); background: linear-gradient(rgba(0,0,0,.55), transparent); }
+  .oben .titel { flex: 1; font-weight: 700; font-size: .98rem; line-height: 1.2; }
+  .oben .titel small { display: block; font-weight: 500; color: #D6E8D3; font-size: .8rem; }
+  .rund { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 1.25rem; display: grid; place-items: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .unten { bottom: 0; justify-content: center; gap: 34px; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+  #ausloeser { width: 78px; height: 78px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.35); }
+  #ausloeser:active { transform: scale(.92); }
+  #tipps { position: absolute; left: 14px; right: 14px; bottom: calc(112px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; pointer-events: none; }
+  #tipps span { background: rgba(0,0,0,.55); border-radius: 99px; padding: 4px 11px; font-size: .82rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  #quer { position: absolute; left: 50%; top: 42%; translate: -50% -50%; background: var(--lind); color: var(--tinte); font-weight: 800; border-radius: 18px; padding: 12px 16px; text-align: center; pointer-events: none; }
+  #fehler { position: absolute; left: 16px; right: 16px; top: 40%; background: #fff; color: var(--tinte); border-radius: 20px; padding: 18px; }
+  #blitz { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+
+  /* Ergebnis */
+  #ergebnis { position: fixed; inset: 0; background: #0B1F14; color: #fff; display: flex; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); gap: 12px; }
+  #ergebnis img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #ergebnis .knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .knopf { border-radius: 99px; padding: 15px; font-weight: 800; background: rgba(255,255,255,.14); color: #fff; }
+  .knopf.haupt { background: var(--lind); color: var(--tinte); }
+  #ergebnis p { margin: 0; font-size: .85rem; color: #D6E8D3; text-align: center; }
+  /* Quer gehalten: Knöpfe an die Seiten, damit der Rahmen die ganze Höhe nutzt */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .oben { top: 0; bottom: 0; right: auto; width: calc(76px + env(safe-area-inset-left)); flex-direction: column; justify-content: space-between; padding: 12px 0 12px env(safe-area-inset-left); background: linear-gradient(90deg, rgba(0,0,0,.55), transparent); }
+    .oben .titel { display: none; }
+    .unten { left: auto; top: 0; width: calc(120px + env(safe-area-inset-right)); flex-direction: column; gap: 26px; padding: 0 env(safe-area-inset-right) 0 0; background: linear-gradient(270deg, rgba(0,0,0,.6), transparent); }
+    #tipps { left: 90px; right: 130px; bottom: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main id="auswahl">
+  <div class="kopf">
+    <h1>Fotos für die Website</h1>
+    <p>Wählen Sie, wofür das Foto ist. Die Kamera zeigt dann Rahmen und Hilfslinien, damit alle Fotos zueinander passen.</p>
+  </div>
+  <div id="liste"></div>
+  <p class="hinweis-unten">Die Fotos bleiben auf diesem Gerät. Nichts wird hochgeladen. Nur Kinder fotografieren, für die eine Fotoeinwilligung vorliegt.</p>
+</main>
+
+<section id="kamera" hidden aria-label="Kamera">
+  <video id="video" playsinline muted autoplay></video>
+  <svg id="maske" aria-hidden="true"></svg>
+  <div id="blitz"></div>
+  <div class="leiste oben">
+    <button class="rund" id="zurueck" aria-label="Zurück zur Auswahl">‹</button>
+    <div class="titel" id="titel"></div>
+    <button class="rund" id="linien" aria-label="Hilfslinien ein- oder ausblenden">▦</button>
+  </div>
+  <div id="quer" hidden>Handy quer halten</div>
+  <div id="tipps"></div>
+  <div id="fehler" hidden></div>
+  <div class="leiste unten">
+    <button class="rund" id="wechseln" aria-label="Kamera wechseln">⟲</button>
+    <button id="ausloeser" aria-label="Foto aufnehmen"></button>
+    <span class="rund" style="visibility:hidden"></span>
+  </div>
+</section>
+
+<section id="ergebnis" hidden aria-label="Aufgenommenes Foto">
+  <img id="bild" alt="Aufgenommenes Foto">
+  <p id="info"></p>
+  <div class="knoepfe">
+    <button class="knopf" id="nochmal">Nochmal</button>
+    <button class="knopf haupt" id="sichern">Sichern oder teilen</button>
+  </div>
+</section>
+
+<script>
+/*
+  Fotoarten. Neue Art ergänzen: einen Eintrag kopieren und anpassen.
+  format: Breite und Höhe des Bildausschnitts (so zeigt die Website das Foto).
+  koepfe: [x, y] Position der Köpfe im Rahmen (0 bis 1, von links und von oben), groesse: Kopfgröße im Verhältnis zur Rahmenbreite.
+  band: Bereich, der auf breiten Bildschirmen sicher zu sehen ist (Höhe 0 bis 1). linien: waagerechte Hilfslinien [y, Text].
+*/
+const ARTEN = [
+  { gruppe: 'Menschen', id: 'leitung', titel: 'Gruppenfoto Schulleitung', kurz: '3 Personen, Querformat', format: [3, 2], groesse: .11,
+    koepfe: [[.32, .36], [.5, .36], [.68, .36]], band: [.21, .79], linien: [[.36, 'Augenhöhe: alle gleich hoch']],
+    tipps: ['Handy quer', 'alle Köpfe auf einer Höhe', 'draußen, Tageslicht', 'locker und lachend'] },
+  { gruppe: 'Menschen', id: 'beratung', titel: 'Gruppenfoto Beratungsteam', kurz: '3 Personen, Querformat', format: [3, 2], groesse: .11,
+    koepfe: [[.32, .36], [.5, .36], [.68, .36]], band: [.21, .79], linien: [[.36, 'Augenhöhe: alle gleich hoch']],
+    tipps: ['Handy quer', 'alle Köpfe auf einer Höhe', 'Beratungsraum oder draußen'] },
+  { gruppe: 'Menschen', id: 'hausmeister', titel: 'Gruppenfoto Hausmeister', kurz: '2 Personen, Querformat', format: [3, 2], groesse: .12,
+    koepfe: [[.39, .36], [.61, .36]], band: [.21, .79], linien: [[.36, 'Augenhöhe: beide gleich hoch']],
+    tipps: ['Handy quer', 'gern mit Werkzeug oder Schubkarre', 'Schulhof oder Werkstatt'] },
+  { gruppe: 'Menschen', id: 'portraet', titel: 'Porträt', kurz: '1 Person, Hochformat (Karten)', format: [4, 5], groesse: .34,
+    koepfe: [[.5, .33]], linien: [[.3, 'Augen etwa hier']],
+    tipps: ['Handy hochkant', 'Brustbild, Schultern im Bild', 'unscharfer Hintergrund, draußen', 'auf Augenhöhe fotografieren'] },
+  { gruppe: 'Menschen', id: 'jahrgang', titel: 'Teamfoto Jahrgang', kurz: 'Vormittag und Nachmittag, 6 bis 10 Personen', format: [4, 3], groesse: .075,
+    koepfe: [[.2, .3], [.35, .3], [.5, .3], [.65, .3], [.8, .3], [.275, .47], [.425, .47], [.575, .47], [.725, .47]],
+    linien: [[.3, 'hintere Reihe stehend'], [.47, 'vordere Reihe, etwas vorgezogen']],
+    tipps: ['Handy quer', 'zwei Reihen, versetzt stehen', 'vor dem Jahrgangshaus', 'Größere nach hinten'] },
+  { gruppe: 'Menschen', id: 'gbs', titel: 'Teamfoto Nachmittag (GBS)', kurz: '3 bis 6 Personen, breites Querformat', format: [16, 9], groesse: .085,
+    koepfe: [[.25, .4], [.42, .4], [.58, .4], [.75, .4]], linien: [[.4, 'Augenhöhe']],
+    tipps: ['Handy quer', 'nebeneinander, etwas Abstand', 'gern am Lieblingsort im Ganztag'] },
+  { gruppe: 'Orte und Aktionen', id: 'ort', titel: 'Gebäude, Schulhof, Räume', kurz: 'Querformat, für Seitenköpfe', format: [3, 2], drittel: true,
+    linien: [[.66, 'Horizont oder Boden etwa hier']],
+    tipps: ['Handy quer', 'Handy gerade halten', 'Tageslicht, Sonne im Rücken', 'keine Kinder von vorn'] },
+  { gruppe: 'Orte und Aktionen', id: 'unterricht', titel: 'Unterricht und Projekte', kurz: 'Querformat, Hände und Material', format: [3, 2], drittel: true, mitte: true,
+    tipps: ['Handy quer', 'Hände, Material, Kinder von hinten', 'nah rangehen', 'nur mit Fotoeinwilligung'] },
+  { gruppe: 'Orte und Aktionen', id: 'beitrag', titel: 'Beitragsbild für Aktuelles', kurz: 'Querformat, Mitte wird zur Kachel', format: [3, 2], drittel: true, mitte: true,
+    tipps: ['Handy quer', 'Wichtiges in die Mitte', 'Startseite zeigt nur den inneren Kasten'] },
+];
+
+const $ = (s) => document.querySelector(s);
+const video = $('#video'), maske = $('#maske');
+let art = null, strom = null, vorne = false, linienAn = true, letztesBild = null;
+
+/* Hilfslinien als SVG, im Koordinatensystem des Rahmens: Breite 1000, Höhe 1000 / Seitenverhältnis */
+function vorlage(a, w) {
+  const h = w * a.format[1] / a.format[0];
+  let s = '';
+  if (a.band) s += `<rect x="0" y="${a.band[0] * h}" width="${w}" height="${(a.band[1] - a.band[0]) * h}" fill="none" stroke="#9EC12D" stroke-width="${w / 300}" stroke-dasharray="${w / 60} ${w / 80}"/>`
+    + `<text x="${w * .015}" y="${a.band[0] * h - w * .012}" font-size="${w * .026}" fill="#9EC12D" font-weight="700">Auf breiten Bildschirmen sichtbar</text>`;
+  if (a.drittel) for (const f of [1 / 3, 2 / 3]) s += `<line x1="${f * w}" y1="0" x2="${f * w}" y2="${h}" stroke="#fff" stroke-opacity=".45" stroke-width="${w / 500}"/><line x1="0" y1="${f * h}" x2="${w}" y2="${f * h}" stroke="#fff" stroke-opacity=".45" stroke-width="${w / 500}"/>`;
+  if (a.mitte) { const k = h * .8; s += `<rect x="${(w - k) / 2}" y="${h * .1}" width="${k}" height="${k}" rx="${w * .02}" fill="none" stroke="#9EC12D" stroke-width="${w / 300}" stroke-dasharray="${w / 60} ${w / 80}"/>`; }
+  for (const [y, t] of a.linien || []) s += `<line x1="0" y1="${y * h}" x2="${w}" y2="${y * h}" stroke="#fff" stroke-opacity=".7" stroke-width="${w / 450}" stroke-dasharray="${w / 100} ${w / 100}"/>`
+    + `<text x="${w * .985}" y="${y * h - w * .012}" text-anchor="end" font-size="${w * .026}" fill="#fff" font-weight="700" style="paint-order:stroke" stroke="rgba(0,0,0,.5)" stroke-width="${w / 250}">${t}</text>`;
+  for (const [x, y] of a.koepfe || []) {
+    const r = a.groesse * w / 2, cx = x * w, cy = y * h;
+    s += `<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 1.3}" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="${w / 350}"/>`
+      + `<path d="M${cx - r * 2.3} ${cy + r * 4.2} Q${cx - r * 2.1} ${cy + r * 1.7} ${cx} ${cy + r * 1.65} Q${cx + r * 2.1} ${cy + r * 1.7} ${cx + r * 2.3} ${cy + r * 4.2}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="${w / 350}"/>`;
+  }
+  return s;
+}
+
+/* Auswahl aufbauen */
+const gruppen = {};
+for (const a of ARTEN) (gruppen[a.gruppe] ||= []).push(a);
+$('#liste').innerHTML = Object.entries(gruppen).map(([g, arten]) => `<h2>${g}</h2><div class="arten">` + arten.map((a) => {
+  const w = 1000, h = w * a.format[1] / a.format[0];
+  return `<button class="art" data-id="${a.id}"><svg viewBox="-20 -20 ${w + 40} ${h + 40}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="0" y="0" width="${w}" height="${h}" rx="40" fill="#045930"/>${vorlage(a, w).replace(/<text[^>]*>[^<]*<\/text>/g, '')}</svg><div><b>${a.titel}</b><span>${a.kurz}</span></div></button>`;
+}).join('') + '</div>').join('');
+document.querySelectorAll('.art').forEach((b) => b.addEventListener('click', () => oeffnen(ARTEN.find((a) => a.id === b.dataset.id))));
+
+/* Rahmen: Seitenverhältnis so groß wie möglich zwischen oberer und unterer Leiste */
+function rahmen() {
+  const vw = innerWidth, vh = innerHeight, quer = vw > vh && vh <= 600;
+  const [l, o, re, u] = quer ? [80, 8, 124, 8] : [12, 70, 12, 120]; // freier Platz links, oben, rechts, unten
+  const fw = vw - l - re, fh = vh - o - u, ar = art.format[0] / art.format[1];
+  let w = fw, h = w / ar; if (h > fh) { h = fh; w = h * ar; }
+  return { x: l + (fw - w) / 2, y: o + (fh - h) / 2, w, h };
+}
+function zeichnen() {
+  if (!art) return;
+  const r = rahmen(), vw = innerWidth, vh = innerHeight;
+  maske.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+  const innen = linienAn ? `<g transform="translate(${r.x} ${r.y}) scale(${r.w / 1000})">${vorlage(art, 1000)}</g>` : '';
+  maske.innerHTML = `<path d="M0 0H${vw}V${vh}H0Z M${r.x} ${r.y}v${r.h}h${r.w}v${-r.h}Z" fill="rgba(0,0,0,.55)" fill-rule="evenodd"/>`
+    + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#fff" stroke-width="2"/>` + innen;
+  $('#quer').hidden = !(art.format[0] > art.format[1] && vh > vw);
+}
+addEventListener('resize', zeichnen);
+
+async function kameraStarten() {
+  if (strom) strom.getTracks().forEach((t) => t.stop());
+  $('#fehler').hidden = true;
+  try {
+    strom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: vorne ? 'user' : 'environment', width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    video.srcObject = strom; video.classList.toggle('spiegeln', vorne); await video.play();
+  } catch (e) {
+    $('#fehler').hidden = false;
+    $('#fehler').innerHTML = location.protocol !== 'https:' && location.hostname !== 'localhost'
+      ? '<b>Die Kamera braucht eine sichere Adresse (https).</b><br>Bitte die App über die https-Adresse öffnen.'
+      : '<b>Kein Zugriff auf die Kamera.</b><br>Bitte in den iPhone-Einstellungen unter Safari › Kamera „Erlauben“ wählen und neu laden.';
+  }
+}
+
+function oeffnen(a) {
+  art = a;
+  $('#titel').innerHTML = `${a.titel}<small>${a.kurz}</small>`;
+  $('#tipps').innerHTML = a.tipps.map((t) => `<span>${t}</span>`).join('');
+  $('#auswahl').hidden = true; $('#ergebnis').hidden = true; $('#kamera').hidden = false;
+  zeichnen(); if (!strom || !strom.active) kameraStarten();
+}
+function schliessen() {
+  if (strom) strom.getTracks().forEach((t) => t.stop()); strom = null;
+  $('#kamera').hidden = true; $('#ergebnis').hidden = true; $('#auswahl').hidden = false; art = null;
+}
+$('#zurueck').onclick = schliessen;
+$('#linien').onclick = () => { linienAn = !linienAn; zeichnen(); };
+$('#wechseln').onclick = () => { vorne = !vorne; kameraStarten(); };
+
+/* Auslösen: genau den Rahmen aus dem Kamerabild schneiden, in voller Auflösung */
+$('#ausloeser').onclick = () => {
+  if (!video.videoWidth) return;
+  const r = rahmen(), vw = innerWidth, vh = innerHeight, kw = video.videoWidth, kh = video.videoHeight;
+  const s = Math.max(vw / kw, vh / kh), ox = (vw - kw * s) / 2, oy = (vh - kh * s) / 2;
+  let sx = (r.x - ox) / s; const sy = (r.y - oy) / s, sw = r.w / s, sh = r.h / s;
+  if (vorne) sx = kw - sx - sw; // Vorschau ist gespiegelt
+  const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh);
+  const ctx = c.getContext('2d');
+  if (vorne) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  $('#blitz').style.opacity = 1; setTimeout(() => $('#blitz').style.opacity = 0, 90);
+  c.toBlob((blob) => {
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    letztesBild = new File([blob], `${art.id}-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`, { type: 'image/jpeg' });
+    $('#bild').src = URL.createObjectURL(blob);
+    $('#info').textContent = `${art.titel} · ${c.width} × ${c.height} Pixel`;
+    $('#kamera').hidden = true; $('#ergebnis').hidden = false;
+  }, 'image/jpeg', .92);
+};
+$('#nochmal').onclick = () => { $('#ergebnis').hidden = true; $('#kamera').hidden = false; zeichnen(); };
+$('#sichern').onclick = async () => {
+  if (navigator.canShare && navigator.canShare({ files: [letztesBild] })) {
+    try { await navigator.share({ files: [letztesBild], title: art.titel }); } catch (e) { /* abgebrochen */ }
+  } else {
+    const a = document.createElement('a'); a.href = $('#bild').src; a.download = letztesBild.name; a.click();
+  }
+};
+</script>
+</body>
+</html>

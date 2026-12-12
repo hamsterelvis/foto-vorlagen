@@ -1,0 +1,2 @@
+{ "name": "Foto-Vorlagen", "short_name": "Foto-Vorlagen", "start_url": "./index.html", "display": "standalone", "orientation": "any", "background_color": "#0B1F14", "theme_color": "#045930", "lang": "de",
+  "icons": [ { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" } ] }
